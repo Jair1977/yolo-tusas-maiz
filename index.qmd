@@ -1,0 +1,429 @@
+---
+title: "¿Cuál es el mejor modelo YOLO para medir tusas de maíz?"
+subtitle: "Comparación de 120 modelos de visión artificial contra medidas con vernier en 30 tusas"
+author: "Jair Alejandro Mallma Morales"
+date: "2026-12-16"
+date-format: "D [de] MMMM [de] YYYY"
+lang: es
+format:
+  html:
+    theme: cosmo
+    css: estilos.css
+    toc: true
+    toc-location: left
+    toc-title: "Contenido"
+    toc-depth: 3
+    number-sections: false
+    code-fold: show
+    code-summary: "Código Python"
+    code-tools:
+      source: false
+      toggle: true
+      caption: "Código"
+    code-copy: true
+    highlight-style: github
+    smooth-scroll: true
+    page-layout: article
+    embed-resources: false
+    other-links:
+      - text: "Repositorio (código y datos)"
+        href: https://github.com/Jair1977/yolo-tusas-maiz
+        icon: github
+      - text: "Tabla completa (CSV)"
+        href: resultados/metricas_120_modelos.csv
+        icon: download
+execute:
+  echo: true
+  warning: false
+jupyter: python3
+---
+
+```{python}
+#| label: setup
+#| code-summary: "Librerías y configuración"
+import glob
+import os
+import numpy as np
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+from itables import init_notebook_mode, show
+
+init_notebook_mode(all_interactive=False, connected=True)
+pd.set_option("display.precision", 3)
+os.makedirs("resultados", exist_ok=True)
+
+def c(valor, dec=3):
+    """Número con coma decimal, para el texto."""
+    return f"{valor:.{dec}f}".replace(".", ",")
+
+VERDE, NARANJA, AZUL, GRIS = "#2f6f56", "#e07a2f", "#2c6fbb", "#9aa5a0"
+COL_VERSION = {"v8": AZUL, "v11": NARANJA}
+COL_TAMANO = {"n": "#9cc5b4", "s": "#e07a2f", "m": "#2f6f56", "l": "#2c6fbb", "x": "#8a5aa8"}
+CONFIG = {"displaylogo": False, "locale": "es"}
+def estilo(fig, alto=460):
+    fig.update_layout(template="plotly_white", height=alto, font=dict(family="Segoe UI, system-ui, sans-serif", size=13),
+                      margin=dict(l=60, r=20, t=60, b=50), hoverlabel=dict(bgcolor="white"),
+                      legend=dict(orientation="h", y=-0.18, x=0.5, xanchor="center"))
+    return fig
+```
+
+::: {.callout-note appearance="simple" icon=false}
+**Contexto.** En el cultivo de maíz, el tamaño de la tusa (la hoja que cubre la mazorca) se mide a mano con vernier.
+Un equipo de investigación entrenó **120 modelos YOLO** — 2 versiones (v8, v11) × 5 tamaños (n, s, m, l, x) × 3 repeticiones × 4 épocas (20, 50, 100, 150) —
+para medir el **largo** y el **ancho** de la tusa a partir de una sola foto. Aquí se comparan con las medidas reales de **30 tusas** (T101–T130) para elegir, con datos, el mejor modelo.
+Todos los gráficos son **interactivos**: pase el mouse sobre los puntos para ver los números, haga zoom con el mouse y haga clic en la leyenda para mostrar u ocultar grupos.
+:::
+
+## Sección 1. Lectura y preparación de datos
+
+### 1.1 Leer los 30 archivos de predicciones con una función
+
+Se usa una función y un bucle (`glob` + `pd.concat`), sin leer los archivos uno por uno. Todas las rutas son relativas a la carpeta del proyecto.
+
+```{python}
+def leer_prediccion(ruta):
+    """Lee un Excel de predicciones y guarda de qué archivo vino."""
+    df = pd.read_excel(ruta)
+    df["archivo"] = os.path.basename(ruta)
+    return df
+
+archivos = sorted(glob.glob("datos/predicciones/*.xlsx"))
+pred = pd.concat([leer_prediccion(a) for a in archivos], ignore_index=True)
+print(f"Archivos leídos: {len(archivos)} | filas totales (husk + seed): {len(pred)}")
+pred.head()
+```
+
+### 1.2 Filtrar las tusas y separar el nombre del modelo
+
+Se conserva solo `Objeto == "husk"`, se quita `.jpg` del nombre de la imagen y el nombre `train_maiz_<versión>-<tamaño>-<repetición>-_<épocas>` se separa en cuatro columnas con una expresión regular.
+
+```{python}
+husk = pred[pred["Objeto"] == "husk"].copy()
+husk["img"] = husk["Imagen"].str.replace(".jpg", "", regex=False)
+
+partes = husk["Modelo"].str.extract(r"train_maiz_(v\d+)-(\w+)-(\d+)-_(\d+)")
+partes.columns = ["version", "tamano", "repeticion", "epocas"]
+husk = pd.concat([husk, partes], axis=1)
+husk["repeticion"] = husk["repeticion"].astype(int)
+husk["epocas"] = husk["epocas"].astype(int)
+husk["tamano"] = pd.Categorical(husk["tamano"], categories=["n", "s", "m", "l", "x"], ordered=True)
+husk = husk.rename(columns={"Alto (cm)": "largo_pred", "Ancho (cm)": "ancho_pred"})
+husk = husk[["img", "Modelo", "version", "tamano", "repeticion", "epocas", "largo_pred", "ancho_pred"]]
+
+print(f"Filas de tusa: {len(husk)} | modelos: {husk['Modelo'].nunique()} | imágenes: {husk['img'].nunique()}")
+print("¿Algún modelo detecta dos tusas en la misma foto?", husk.duplicated(["img", "Modelo"]).any())
+```
+
+### 1.3 Convertir las medidas reales a cm y unir las tablas
+
+Las medidas reales están en **milímetros** y las predicciones en **centímetros**: se dividen entre 10 antes de unir por el código de la tusa.
+
+```{python}
+reales = pd.read_csv("datos/medidas_reales.csv")
+reales["largo_real"] = reales["largo"] / 10   # mm -> cm
+reales["ancho_real"] = reales["ancho"] / 10
+reales = reales[["img", "largo_real", "ancho_real"]]
+
+datos = husk.merge(reales, on="img", how="inner")
+print(f"Filas unidas: {len(datos)} (iguales a las filas de tusa: {len(datos) == len(husk)})")
+datos.head()
+```
+
+## Sección 2. Comparación de los 120 modelos
+
+| Métrica | Qué mide | Mejor si |
+|---|---|---|
+| **n** | cuántas de las 30 tusas detectó el modelo | más alto (30) |
+| **R²** (predicción ~ real) | qué tan bien sigue la predicción a la medida real | más cerca de 1 |
+| **RMSE** (cm) | error típico: √promedio((predicción − real)²) | más bajo |
+| **Sesgo** (cm) | promedio(predicción − real): + sobreestima, − subestima | más cerca de 0 |
+
+Las métricas se calculan con **una sola función** aplicada con `groupby` y un bucle sobre las dos variables, sin copiar y pegar código.
+
+```{python}
+def metricas(g):
+    fila = {"n": len(g)}
+    for v in ["largo", "ancho"]:
+        real, pred_v = g[f"{v}_real"], g[f"{v}_pred"]
+        error = pred_v - real
+        fila[f"R2_{v}"] = np.corrcoef(real, pred_v)[0, 1] ** 2
+        fila[f"RMSE_{v}"] = np.sqrt((error ** 2).mean())
+        fila[f"Sesgo_{v}"] = error.mean()
+    return pd.Series(fila)
+
+claves = ["Modelo", "version", "tamano", "repeticion", "epocas"]
+tabla = (datos.groupby(claves, observed=True)
+              .apply(metricas, include_groups=False)
+              .reset_index())
+tabla["n"] = tabla["n"].astype(int)
+tabla["R2_prom"] = tabla[["R2_largo", "R2_ancho"]].mean(axis=1)
+tabla["RMSE_prom"] = tabla[["RMSE_largo", "RMSE_ancho"]].mean(axis=1)
+tabla["nombre"] = tabla["version"] + "-" + tabla["tamano"].astype(str) + "-" + tabla["repeticion"].astype(str) + "-" + tabla["epocas"].astype(str)
+
+tabla_ord = tabla.sort_values(["n", "R2_prom", "RMSE_prom", "Modelo"],
+                              ascending=[False, False, True, True]).reset_index(drop=True)
+tabla_ord.insert(0, "Puesto", range(1, len(tabla_ord) + 1))
+tabla_ord.drop(columns="nombre").to_csv("resultados/metricas_120_modelos.csv", index=False)
+print(f"Modelos evaluados: {len(tabla)}")
+```
+
+### 2.1 Tabla de los 120 modelos
+
+La tabla está ordenada por **n** (más tusas detectadas primero) y luego por el **R² promedio** de largo y ancho. Es interactiva: puede **buscar** un modelo (por ejemplo `v11-m`), **ordenar** haciendo clic en cualquier columna y pasar de página. La tabla completa también se puede descargar: [**metricas_120_modelos.csv**](resultados/metricas_120_modelos.csv).
+
+```{python}
+cols = ["Puesto", "Modelo", "n", "R2_largo", "RMSE_largo", "Sesgo_largo",
+        "R2_ancho", "RMSE_ancho", "Sesgo_ancho", "R2_prom"]
+show(tabla_ord[cols].round(3), pageLength=10, lengthMenu=[10, 25, 50, 120],
+     classes="display compact", order=[], showIndex=False)
+```
+
+### 2.2 Gráficos comparativos
+
+Cada línea es un tamaño de red; el eje X son las épocas y cada panel una versión de YOLO. Como las tres repeticiones dan exactamente el mismo resultado (ver la Sección 4), cada punto es una de las 40 combinaciones distintas.
+
+```{python}
+resumen = (tabla.groupby(["version", "tamano", "epocas"], observed=True)
+                [["n", "R2_largo", "R2_ancho", "RMSE_largo", "RMSE_ancho", "Sesgo_largo", "Sesgo_ancho"]]
+                .mean().reset_index())
+resumen["tamano"] = resumen["tamano"].astype(str)
+largo_fmt = resumen.melt(id_vars=["version", "tamano", "epocas", "n"],
+                         value_vars=["R2_largo", "R2_ancho", "RMSE_largo", "RMSE_ancho"],
+                         var_name="metrica_var", value_name="valor")
+largo_fmt[["metrica", "variable"]] = largo_fmt["metrica_var"].str.split("_", expand=True)
+
+def grafico_lineas(metrica, titulo_y):
+    d = largo_fmt[largo_fmt["metrica"] == metrica]
+    fig = px.line(d, x="epocas", y="valor", color="tamano", markers=True,
+                  facet_col="version", facet_row="variable",
+                  category_orders={"version": ["v8", "v11"], "variable": ["largo", "ancho"],
+                                   "tamano": ["n", "s", "m", "l", "x"]},
+                  color_discrete_map=COL_TAMANO,
+                  labels={"epocas": "Épocas", "valor": titulo_y, "tamano": "Tamaño", "n": "Tusas detectadas"},
+                  hover_data={"n": True, "valor": ":.3f"})
+    fig.update_yaxes(matches=None, showticklabels=True)
+    fig.update_xaxes(tickvals=[20, 50, 100, 150])
+    fig.for_each_annotation(lambda a: a.update(text=a.text.replace("version=", "YOLO").replace("variable=", "")))
+    return estilo(fig, 560)
+```
+
+::: {.panel-tabset}
+
+#### R² según tamaño y épocas
+
+```{python}
+grafico_lineas("R2", "R²").show(config=CONFIG)
+```
+
+#### RMSE según tamaño y épocas
+
+```{python}
+grafico_lineas("RMSE", "RMSE (cm)").show(config=CONFIG)
+```
+
+#### Tusas detectadas (n)
+
+```{python}
+piv = resumen.assign(fila=resumen["version"] + "-" + resumen["tamano"]).pivot_table(
+    index="fila", columns="epocas", values="n")
+orden = [f"{v}-{t}" for v in ["v8", "v11"] for t in "nsmlx"]
+piv = piv.loc[orden]
+fig = px.imshow(piv, text_auto=True, color_continuous_scale="Greens", zmin=24, zmax=30, aspect="auto",
+                labels=dict(x="Épocas", y="Versión-tamaño", color="Tusas"))
+fig.update_xaxes(type="category")
+estilo(fig, 500).update_layout(title="Tusas detectadas de 30 por cada modelo").show(config=CONFIG)
+```
+
+:::
+
+**Lectura de los gráficos.** El **largo** se predice con R² cercano a 0,99 en casi todos los modelos; la excepción es YOLOv8-s con 150 épocas, que cae a 0,74. El **ancho** es más difícil (R² entre 0,70 y 0,88) y ahí sí se notan diferencias: YOLOv8-s con 100 épocas sobresale. Más épocas o una red más grande **no** garantizan un mejor resultado.
+
+#### Mapa de todos los modelos
+
+Cada punto es un modelo. Pase el mouse para ver su nombre y sus métricas; el **tamaño** del punto indica cuántas tusas detectó. Se resaltan el modelo ganador (estrella verde) y el del artículo (diamante rojo).
+
+```{python}
+articulo = "train_maiz_v11-m-1-_100"
+unicos = tabla[tabla["repeticion"] == 1].copy()
+unicos["Tusas detectadas"] = unicos["n"]
+fig = px.scatter(unicos, x="R2_ancho", y="R2_largo", color="version", size="n", size_max=16,
+                 color_discrete_map=COL_VERSION, symbol="version",
+                 hover_name="Modelo",
+                 hover_data={"version": False, "n": True, "R2_largo": ":.3f", "R2_ancho": ":.3f",
+                             "RMSE_largo": ":.3f", "RMSE_ancho": ":.3f",
+                             "Sesgo_largo": ":.3f", "Sesgo_ancho": ":.3f"},
+                 labels={"R2_ancho": "R² del ancho", "R2_largo": "R² del largo", "version": "Versión"})
+estilo(fig, 520)
+fig.update_layout(title="R² del largo frente a R² del ancho (40 modelos distintos)")
+fig.update_yaxes(range=[0.975, 0.995])
+fig.add_annotation(x=0.72, y=0.9755, text="v8-s-150 (R² largo = 0,74) queda fuera de esta escala ↓",
+                   showarrow=False, font=dict(size=11, color=GRIS), xanchor="left")
+fig.show(config=CONFIG)
+```
+
+## Sección 3. Selección del mejor modelo
+
+### Criterio
+
+::: {.callout-important appearance="simple" icon=false}
+1. **Primero, detectar las 30 tusas (n = 30).** Un modelo que no encuentra la tusa no da ninguna medida y obliga a volver a medir a mano: ese fallo es peor que una pequeña diferencia de R². Por eso **no vale la pena** un R² un poco mayor si el modelo pierde 3 o 4 tusas (por ejemplo, YOLOv8-l con 100 épocas tiene el R² de largo más alto, 0,993, pero solo detecta 27 de 30).
+2. **Segundo, el mayor R² promedio de largo y ancho.** El R² dice si la predicción sigue a la medida real. Un sesgo constante (por ejemplo, siempre 0,7 cm menos) se puede corregir con una calibración sencilla; una mala correlación no. Se promedian ambas variables porque el objetivo es medir las dos.
+3. **Tercero, el menor RMSE promedio** para desempatar. Si el empate continúa (repeticiones idénticas), se elige la repetición 1.
+:::
+
+```{python}
+candidatos = tabla[tabla["n"] == tabla["n"].max()]
+ranking = candidatos.sort_values(["R2_prom", "RMSE_prom", "repeticion"], ascending=[False, True, True])
+ganador = ranking.iloc[0]["Modelo"]
+g = tabla.set_index("Modelo").loc[ganador]
+a = tabla.set_index("Modelo").loc[articulo]
+print(f"Modelos que detectan las 30 tusas: {len(candidatos)}")
+print(f"Modelo ganador: {ganador}")
+ranking[["Modelo", "n", "R2_largo", "R2_ancho", "R2_prom", "RMSE_largo", "RMSE_ancho", "RMSE_prom"]].head(6).round(3)
+```
+
+::: {.grid .kpis}
+::: {.g-col-12 .g-col-md-3 .kpi .kpi-main}
+[Modelo ganador]{.kpi-label}
+[v8-s · 100 épocas]{.kpi-value}
+[`{python} ganador`]{.kpi-note}
+:::
+::: {.g-col-6 .g-col-md-3 .kpi}
+[Tusas detectadas]{.kpi-label}
+[`{python} int(g.n)` / 30]{.kpi-value}
+[artículo: `{python} int(a.n)` / 30]{.kpi-note}
+:::
+::: {.g-col-6 .g-col-md-3 .kpi}
+[R² largo]{.kpi-label}
+[`{python} c(g.R2_largo, 3)`]{.kpi-value}
+[artículo: `{python} c(a.R2_largo, 3)`]{.kpi-note}
+:::
+::: {.g-col-6 .g-col-md-3 .kpi}
+[R² ancho]{.kpi-label}
+[`{python} c(g.R2_ancho, 3)`]{.kpi-value}
+[artículo: `{python} c(a.R2_ancho, 3)`]{.kpi-note}
+:::
+:::
+
+### Gráficos de dispersión del modelo ganador
+
+Medida real (vernier) en el eje X y predicción en el eje Y, ambas en cm. La línea naranja es la recta de regresión y la gris punteada la línea 1:1 (predicción perfecta). Pase el mouse por un punto para ver qué tusa es y su error.
+
+```{python}
+def dispersion(df, var, titulo):
+    x, y = df[f"{var}_real"], df[f"{var}_pred"]
+    b1, b0 = np.polyfit(x, y, 1)
+    r2 = np.corrcoef(x, y)[0, 1] ** 2
+    lim = [min(x.min(), y.min()) * 0.95, max(x.max(), y.max()) * 1.05]
+    xs = np.linspace(x.min(), x.max(), 50)
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=lim, y=lim, mode="lines", name="Línea 1:1 (y = x)",
+                             line=dict(color=GRIS, dash="dash", width=1), hoverinfo="skip"))
+    fig.add_trace(go.Scatter(x=xs, y=b0 + b1 * xs, mode="lines", name="Recta de regresión",
+                             line=dict(color=NARANJA, width=3), hoverinfo="skip"))
+    fig.add_trace(go.Scatter(x=x, y=y, mode="markers", name="Tusas",
+                             marker=dict(color=VERDE, size=10, line=dict(color="white", width=1)),
+                             customdata=np.c_[df["img"], y - x],
+                             hovertemplate="<b>%{customdata[0]}</b><br>Real: %{x:.2f} cm<br>"
+                                           "Predicho: %{y:.2f} cm<br>Error: %{customdata[1]:+.2f} cm<extra></extra>"))
+    signo = "+" if b0 >= 0 else "−"
+    fig.add_annotation(x=0.03, y=0.97, xref="paper", yref="paper", xanchor="left", yanchor="top",
+                       text=f"<b>y = {b1:.3f}x {signo} {abs(b0):.3f}</b><br>R² = {r2:.3f} · n = {len(df)}",
+                       showarrow=False, align="left", bgcolor="white", bordercolor="#ccd5d0", borderpad=6,
+                       font=dict(size=14))
+    fig.update_xaxes(title=f"{var.capitalize()} real – vernier (cm)", range=lim)
+    fig.update_yaxes(title=f"{var.capitalize()} predicho – YOLO (cm)", range=lim, scaleanchor="x")
+    estilo(fig, 470).update_layout(title=titulo)
+    return fig
+
+gan = datos[datos["Modelo"] == ganador]
+```
+
+::: {.panel-tabset}
+
+#### (a) Ancho
+
+```{python}
+dispersion(gan, "ancho", f"(a) Ancho – {ganador}").show(config=CONFIG)
+```
+
+#### (b) Largo
+
+```{python}
+dispersion(gan, "largo", f"(b) Largo – {ganador}").show(config=CONFIG)
+```
+
+:::
+
+## Sección 4. Comparación con el modelo del artículo y conclusión
+
+### Mi modelo frente al modelo del artículo
+
+```{python}
+metr = ["n", "R2_largo", "RMSE_largo", "Sesgo_largo", "R2_ancho", "RMSE_ancho", "Sesgo_ancho", "R2_prom", "RMSE_prom"]
+comp = tabla.set_index("Modelo").loc[[ganador, articulo], metr].T
+comp.columns = ["Mi modelo (v8-s-1-100)", "Artículo (v11-m-1-100)"]
+comp["Diferencia (mío − artículo)"] = comp.iloc[:, 0] - comp.iloc[:, 1]
+mejor_si = {"n": "más alto", "R2_largo": "más alto", "RMSE_largo": "más bajo", "Sesgo_largo": "cerca de 0",
+            "R2_ancho": "más alto", "RMSE_ancho": "más bajo", "Sesgo_ancho": "cerca de 0",
+            "R2_prom": "más alto", "RMSE_prom": "más bajo"}
+comp["Mejor si"] = comp.index.map(mejor_si)
+comp.round(3)
+```
+
+```{python}
+#| code-summary: "Código del gráfico comparativo"
+fig = make_subplots(rows=1, cols=3, subplot_titles=["R² (más alto = mejor)", "RMSE en cm (más bajo = mejor)", "Sesgo en cm (cerca de 0 = mejor)"])
+for i, met in enumerate(["R2", "RMSE", "Sesgo"], start=1):
+    for nombre, mod, color in [("Mi modelo v8-s-1-100", ganador, VERDE), ("Artículo v11-m-1-100", articulo, GRIS)]:
+        fila = tabla.set_index("Modelo").loc[mod]
+        fig.add_trace(go.Bar(x=["Largo", "Ancho"], y=[fila[f"{met}_largo"], fila[f"{met}_ancho"]],
+                             name=nombre, marker_color=color, showlegend=(i == 1),
+                             text=[f"{fila[f'{met}_largo']:.3f}", f"{fila[f'{met}_ancho']:.3f}"],
+                             textposition="outside",
+                             hovertemplate=f"{nombre}<br>%{{x}}: %{{y:.3f}}<extra></extra>"), row=1, col=i)
+fig.update_yaxes(range=[0.7, 1.02], row=1, col=1)
+estilo(fig, 430).update_layout(barmode="group").show(config=CONFIG)
+```
+
+```{python}
+faltan = sorted(set(reales["img"]) - set(datos.loc[datos["Modelo"] == articulo, "img"]))
+print("Tusas que NO detecta el modelo del artículo:", ", ".join(faltan))
+```
+
+### ¿Por qué elegí este modelo?
+
+Elegí **`{python} ganador`** porque detecta las **30 tusas** y, entre los `{python} len(candidatos)` modelos que las detectan todas, tiene el **mayor R² promedio** (`{python} c(g.R2_prom, 3)`).
+Comparado con el modelo del artículo (**v11-m-1-100**), el mío **detecta `{python} int(g.n - a.n)` tusas más** (`{python} int(g.n)` frente a `{python} int(a.n)`) y es **claramente mejor en el ancho**: R² `{python} c(g.R2_ancho, 3)` frente a `{python} c(a.R2_ancho, 3)` y RMSE `{python} c(g.RMSE_ancho, 3)` cm frente a `{python} c(a.RMSE_ancho, 3)` cm.
+En el **largo** ambos son prácticamente iguales: R² `{python} c(g.R2_largo, 3)` frente a `{python} c(a.R2_largo, 3)`, aunque el RMSE del artículo es un poco menor (`{python} c(a.RMSE_largo, 3)` frente a `{python} c(g.RMSE_largo, 3)` cm); esa diferencia viene casi toda del sesgo, que se puede corregir con una calibración.
+Por eso considero que **sí es mejor que el del artículo**: no pierde tusas y mide mejor el ancho.
+
+En todos los modelos el **largo se predice mucho mejor que el ancho** (R² ≈ 0,98–0,99 frente a 0,70–0,88): el largo varía mucho entre tusas (7 a 18 cm), así que un error de pocos milímetros pesa poco; el ancho varía poco (2,3 a 4,4 cm) y el mismo error pesa mucho más.
+Además, **los 120 modelos subestiman el largo** (sesgo entre `{python} c(tabla.Sesgo_largo.min(), 2)` y `{python} c(tabla.Sesgo_largo.max(), 2)` cm) y **los 120 sobreestiman el ancho** (sesgo entre +`{python} c(tabla.Sesgo_ancho.min(), 2)` y +`{python} c(tabla.Sesgo_ancho.max(), 2)` cm). Es un error sistemático: la caja que dibuja YOLO se queda corta en la punta de la tusa y un poco ancha en los costados.
+
+### Lo que me llamó la atención
+
+```{python}
+datos["modelo_base"] = datos["version"] + "-" + datos["tamano"].astype(str) + "-" + datos["epocas"].astype(str)
+distintos = datos.groupby(["modelo_base", "img"], observed=True)[["largo_pred", "ancho_pred"]].nunique()
+print("Máximo de valores distintos entre las 3 repeticiones:", distintos.max().to_dict())
+
+deteccion = datos.groupby("img")["Modelo"].nunique().reindex(reales["img"]).fillna(0).astype(int).sort_values()
+fig = px.bar(x=deteccion.index, y=deteccion.values, labels={"x": "Tusa", "y": "Modelos que la detectan (de 120)"},
+             color=deteccion.values < 120, color_discrete_map={True: NARANJA, False: VERDE})
+fig.update_traces(hovertemplate="%{x}: %{y} de 120 modelos<extra></extra>")
+estilo(fig, 380).update_layout(title="¿Cuántos modelos detectan cada tusa?", showlegend=False).show(config=CONFIG)
+```
+
+- **Las tres repeticiones de un mismo modelo son idénticas.** Para cada combinación versión–tamaño–épocas, las repeticiones 1, 2 y 3 dan exactamente las mismas medidas en las 30 fotos. Probablemente se entrenó con la misma semilla aleatoria o se copió el mismo modelo tres veces. En la práctica hay **40 modelos distintos, no 120**, y las repeticiones no sirven para medir la variabilidad del entrenamiento.
+- **La tusa T102 es la más difícil:** solo la detectan `{python} int(deteccion['T102'])` de los 120 modelos. Es la causa principal de que muchos modelos se queden en 29 de 30.
+- **Más grande o más épocas no siempre es mejor:** un modelo pequeño (v8-s) con 100 épocas supera a los modelos l y x, pero ese mismo v8-s entrenado 150 épocas es el **peor** de todos (R² de largo 0,74 y de ancho 0,71): entrenar de más puede empeorar el modelo (sobreajuste).
+
+---
+
+::: {.small-print}
+**Reproducibilidad.** Código fuente: [`index.qmd`](https://github.com/Jair1977/yolo-tusas-maiz/blob/main/index.qmd) · datos en `datos/` con rutas relativas · librerías en `requirements.txt`. Para regenerar la página: `pip install -r requirements.txt` y `quarto render index.qmd`.
+Trabajo individual — Jair Alejandro Mallma Morales.
+:::

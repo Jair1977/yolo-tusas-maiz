@@ -1,0 +1,23 @@
+/* Ajustes de diseño sobre el tema cosmo de Quarto */
+:root { --verde: #2f6f56; --suave: #eef4f0; --linea: #e3e8e4; }
+body { font-size: 1.0rem; }
+#title-block-header { margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 3px solid var(--verde); }
+h1.title { font-weight: 700; color: #17392c; }
+.subtitle { color: #5d6b64; }
+h2 { color: #17392c; margin-top: 2.6rem; padding-top: .9rem; border-top: 1px solid var(--linea); border-bottom: 0 !important; }
+h3, h4 { color: #17392c; }
+a { color: var(--verde); }
+#TOC .nav-link.active, #TOC .active { color: var(--verde) !important; border-left-color: var(--verde) !important; }
+div.sourceCode { border-radius: 8px; border: 1px solid var(--linea); }
+details.code-fold > summary { color: #5d6b64; font-size: .85rem; }
+.cell-output-stdout pre { background: #fbfcfb; border: 1px dashed var(--linea); border-radius: 8px; padding: .6rem .9rem; font-size: .82rem; }
+.cell-output-display table { font-size: .85rem; font-variant-numeric: tabular-nums; }
+.kpis { margin: 1.2rem 0 1.6rem; }
+.kpi { border: 1px solid var(--linea); border-radius: 10px; padding: .8rem .9rem; background: #fbfcfb; display: flex; flex-direction: column; }
+.kpi-main { background: var(--suave); border-color: #cfe0d6; }
+.kpi-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: #5d6b64; }
+.kpi-value { font-size: 1.45rem; font-weight: 700; color: var(--verde); line-height: 1.3; margin: .2rem 0; }
+.kpi-note, .kpi-note code { font-size: .78rem; color: #5d6b64; background: none; padding: 0; }
+.panel-tabset .nav-link { font-size: .92rem; }
+.small-print { font-size: .85rem; color: #5d6b64; }
+table.dataTable { font-size: .85rem; }
