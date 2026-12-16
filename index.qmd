@@ -24,6 +24,10 @@ format:
     highlight-style: github
     smooth-scroll: true
     page-layout: article
+    grid:
+      sidebar-width: 260px
+      body-width: 940px
+      margin-width: 120px
     embed-resources: false
     other-links:
       - text: "Repositorio (código y datos)"
@@ -40,7 +44,8 @@ jupyter: python3
 
 ```{python}
 #| label: setup
-#| code-summary: "Librerías y configuración"
+#| code-summary: "Librerías y configuración (clic para ver)"
+#| code-fold: true
 import glob
 import os
 import numpy as np
@@ -171,13 +176,19 @@ print(f"Modelos evaluados: {len(tabla)}")
 
 ### 2.1 Tabla de los 120 modelos
 
-La tabla está ordenada por **n** (más tusas detectadas primero) y luego por el **R² promedio** de largo y ancho. Es interactiva: puede **buscar** un modelo (por ejemplo `v11-m`), **ordenar** haciendo clic en cualquier columna y pasar de página. La tabla completa también se puede descargar: [**metricas_120_modelos.csv**](resultados/metricas_120_modelos.csv).
+La tabla está ordenada por **n** (más tusas detectadas primero) y luego por el **R² promedio** de largo y ancho. Es interactiva: puede **buscar** un modelo (por ejemplo `v11-m`; los nombres se abrevian como versión-tamaño-repetición-épocas), **ordenar** haciendo clic en cualquier columna y pasar de página. La tabla completa también se puede descargar: [**metricas_120_modelos.csv**](resultados/metricas_120_modelos.csv).
 
 ```{python}
-cols = ["Puesto", "Modelo", "n", "R2_largo", "RMSE_largo", "Sesgo_largo",
-        "R2_ancho", "RMSE_ancho", "Sesgo_ancho", "R2_prom"]
-show(tabla_ord[cols].round(3), pageLength=10, lengthMenu=[10, 25, 50, 120],
-     classes="display compact", order=[], showIndex=False)
+vista = tabla_ord[["Puesto", "nombre", "n", "R2_largo", "RMSE_largo", "Sesgo_largo",
+                   "R2_ancho", "RMSE_ancho", "Sesgo_ancho", "R2_prom"]].round(3)
+vista.columns = ["Puesto", "Modelo", "n", "R² largo", "RMSE largo", "Sesgo largo",
+                 "R² ancho", "RMSE ancho", "Sesgo ancho", "R² prom."]
+show(vista, pageLength=10, lengthMenu=[10, 25, 50, 120], classes="display compact hover",
+     order=[], showIndex=False,
+     language={"search": "Buscar:", "lengthMenu": "Mostrar _MENU_ modelos",
+               "info": "Modelos _START_ a _END_ de _TOTAL_", "infoFiltered": "(filtrado de _MAX_)",
+               "zeroRecords": "Ningún modelo coincide",
+               "paginate": {"next": "Siguiente", "previous": "Anterior"}})
 ```
 
 ### 2.2 Gráficos comparativos
