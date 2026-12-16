@@ -26,7 +26,7 @@ format:
     page-layout: article
     grid:
       sidebar-width: 260px
-      body-width: 940px
+      body-width: 860px
       margin-width: 120px
     embed-resources: false
     other-links:
@@ -52,7 +52,6 @@ import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
-from plotly.subplots import make_subplots
 from itables import init_notebook_mode, show
 
 init_notebook_mode(all_interactive=False, connected=True)
@@ -66,10 +65,12 @@ def c(valor, dec=3):
 VERDE, NARANJA, AZUL, GRIS = "#2f6f56", "#e07a2f", "#2c6fbb", "#9aa5a0"
 COL_VERSION = {"v8": AZUL, "v11": NARANJA}
 COL_TAMANO = {"n": "#9cc5b4", "s": "#e07a2f", "m": "#2f6f56", "l": "#2c6fbb", "x": "#8a5aa8"}
-CONFIG = {"displaylogo": False, "locale": "es"}
-def estilo(fig, alto=460):
-    fig.update_layout(template="plotly_white", height=alto, font=dict(family="Segoe UI, system-ui, sans-serif", size=13),
-                      margin=dict(l=60, r=20, t=60, b=50), hoverlabel=dict(bgcolor="white"),
+CONFIG = {"displaylogo": False, "locale": "es", "displayModeBar": "hover",
+          "modeBarButtons": [["toImage", "resetScale2d"]],
+          "toImageButtonOptions": {"format": "png", "scale": 2}}
+def estilo(fig, alto=380):
+    fig.update_layout(template="plotly_white", height=alto, font=dict(family="Segoe UI, system-ui, sans-serif", size=11.5),
+                      title_font=dict(size=14), margin=dict(l=55, r=15, t=50, b=40), hoverlabel=dict(bgcolor="white"),
                       legend=dict(orientation="h", y=-0.18, x=0.5, xanchor="center"))
     return fig
 ```
@@ -78,7 +79,7 @@ def estilo(fig, alto=460):
 **Contexto.** En el cultivo de maíz, el tamaño de la tusa (la hoja que cubre la mazorca) se mide a mano con vernier.
 Un equipo de investigación entrenó **120 modelos YOLO** — 2 versiones (v8, v11) × 5 tamaños (n, s, m, l, x) × 3 repeticiones × 4 épocas (20, 50, 100, 150) —
 para medir el **largo** y el **ancho** de la tusa a partir de una sola foto. Aquí se comparan con las medidas reales de **30 tusas** (T101–T130) para elegir, con datos, el mejor modelo.
-Todos los gráficos son **interactivos**: pase el mouse sobre los puntos para ver los números, haga zoom con el mouse y haga clic en la leyenda para mostrar u ocultar grupos.
+Todos los gráficos son **interactivos**: pase el mouse sobre los puntos o barras para ver los números; para acercar, **arrastre un rectángulo** sobre el gráfico y con **doble clic** vuelve a la vista inicial. Haga clic en la leyenda para mostrar u ocultar grupos.
 :::
 
 ## Sección 1. Lectura y preparación de datos
@@ -217,7 +218,7 @@ def grafico_lineas(metrica, titulo_y):
     fig.update_yaxes(matches=None, showticklabels=True)
     fig.update_xaxes(tickvals=[20, 50, 100, 150])
     fig.for_each_annotation(lambda a: a.update(text=a.text.replace("version=", "YOLO").replace("variable=", "")))
-    return estilo(fig, 560)
+    return estilo(fig, 470)
 ```
 
 ::: {.panel-tabset}
@@ -244,44 +245,42 @@ piv = piv.loc[orden]
 fig = px.imshow(piv, text_auto=True, color_continuous_scale="Greens", zmin=24, zmax=30, aspect="auto",
                 labels=dict(x="Épocas", y="Versión-tamaño", color="Tusas"))
 fig.update_xaxes(type="category")
-estilo(fig, 500).update_layout(title="Tusas detectadas de 30 por cada modelo").show(config=CONFIG)
+estilo(fig, 400).update_layout(title="Tusas detectadas de 30 por cada modelo").show(config=CONFIG)
 ```
 
 :::
 
 **Lectura de los gráficos.** El **largo** se predice con R² cercano a 0,99 en casi todos los modelos; la excepción es YOLOv8-s con 150 épocas, que cae a 0,74. El **ancho** es más difícil (R² entre 0,70 y 0,88) y ahí sí se notan diferencias: YOLOv8-s con 100 épocas sobresale. Más épocas o una red más grande **no** garantizan un mejor resultado.
 
-#### Mapa de todos los modelos
+#### Ranking de los modelos
 
-Cada punto es un modelo. Pase el mouse para ver su nombre y sus métricas; el **tamaño** del punto indica cuántas tusas detectó. Se resaltan el modelo ganador (estrella verde) y el del artículo (diamante rojo).
+Como las repeticiones son idénticas, hay **40 modelos distintos**. El gráfico los ordena por **R² promedio** (largo y ancho) y muestra el valor de cada uno. En **verde** están los que detectan las 30 tusas y en **gris** los que pierden alguna. Pase el mouse por una barra para ver todas sus métricas.
 
 ```{python}
 articulo = "train_maiz_v11-m-1-_100"
 unicos = tabla[tabla["repeticion"] == 1].copy()
-unicos["Tusas detectadas"] = unicos["n"]
-fig = px.scatter(unicos, x="R2_ancho", y="R2_largo", color="version", size="n", size_max=16,
-                 color_discrete_map=COL_VERSION, opacity=0.75,
-                 hover_name="Modelo",
-                 hover_data={"version": False, "n": True, "R2_largo": ":.3f", "R2_ancho": ":.3f",
-                             "RMSE_largo": ":.3f", "RMSE_ancho": ":.3f",
-                             "Sesgo_largo": ":.3f", "Sesgo_ancho": ":.3f"},
-                 labels={"R2_ancho": "R² del ancho", "R2_largo": "R² del largo", "version": "Versión"})
-estilo(fig, 520)
-fig.update_layout(title="R² del largo frente a R² del ancho (40 modelos distintos)")
-fig.update_yaxes(range=[0.975, 0.995])
-for mod, etiqueta, simbolo, color in [(ganador_prev := "train_maiz_v8-s-1-_100", "Ganador: v8-s-100", "star", VERDE),
-                                      (articulo, "Artículo: v11-m-100", "diamond", "#c0392b")]:
-    f = unicos.set_index("Modelo").loc[mod]
-    fig.add_trace(go.Scatter(x=[f.R2_ancho], y=[f.R2_largo], mode="markers+text", name=etiqueta,
-                             text=[etiqueta], textposition="top center", textfont=dict(color=color, size=12),
-                             marker=dict(symbol=simbolo, size=20, color=color, line=dict(color="white", width=1.5)),
-                             hovertemplate=f"<b>{mod}</b><br>n = {f.n}<br>R² largo = {f.R2_largo:.3f}"
-                                           f"<br>R² ancho = {f.R2_ancho:.3f}<extra></extra>"))
-fig.add_annotation(x=0.98, y=0.02, xref="paper", yref="paper", xanchor="right",
-                   text="v8-s-150 (R² largo = 0,74) queda fuera de esta escala",
-                   showarrow=False, font=dict(size=11, color=GRIS))
+unicos["etiqueta"] = unicos["version"] + "-" + unicos["tamano"].astype(str) + " · " + unicos["epocas"].astype(str) + " ép."
+unicos = unicos.sort_values("R2_prom", ascending=False).head(15).iloc[::-1]
+unicos["grupo"] = np.where(unicos["n"] == 30, "Detecta las 30 tusas", "Pierde alguna tusa")
+colores = np.where(unicos["n"] == 30, VERDE, "#b9c2bd")
+bordes = np.where(unicos["Modelo"] == articulo, "#c0392b", "rgba(0,0,0,0)")
+fig = go.Figure(go.Bar(
+    x=unicos["R2_prom"], y=unicos["etiqueta"], orientation="h",
+    marker=dict(color=colores, line=dict(color=bordes, width=2.5)),
+    text=[f"{c(v)}  ·  n = {n}" for v, n in zip(unicos["R2_prom"], unicos["n"])],
+    textposition="outside", cliponaxis=False,
+    customdata=np.c_[unicos["n"], unicos["R2_largo"], unicos["R2_ancho"], unicos["RMSE_largo"], unicos["RMSE_ancho"]],
+    hovertemplate="<b>%{y}</b><br>Tusas detectadas: %{customdata[0]} de 30<br>"
+                  "R² largo: %{customdata[1]:.3f} · R² ancho: %{customdata[2]:.3f}<br>"
+                  "RMSE largo: %{customdata[3]:.3f} cm · RMSE ancho: %{customdata[4]:.3f} cm<extra></extra>"))
+fig.update_xaxes(range=[0.88, 0.95], title="R² promedio (largo y ancho)")
+estilo(fig, 480).update_layout(title="Los 15 modelos con mayor R² promedio", showlegend=False, margin=dict(l=110, r=90))
+fig.add_annotation(x=0.5, y=-0.16, xref="paper", yref="paper", showarrow=False, font=dict(size=11, color="#5d6b64"),
+                   text="Verde: detecta 30/30 · Gris: pierde alguna tusa · Borde rojo: modelo del artículo (v11-m · 100 ép.)")
 fig.show(config=CONFIG)
 ```
+
+El primer lugar es **v8-s con 100 épocas**, que además detecta las 30 tusas. El modelo del artículo (borde rojo) queda más abajo y pierde 4 tusas.
 
 ## Sección 3. Selección del mejor modelo
 
@@ -346,12 +345,12 @@ def dispersion(df, var, titulo):
                                            "Predicho: %{y:.2f} cm<br>Error: %{customdata[1]:+.2f} cm<extra></extra>"))
     signo = "+" if b0 >= 0 else "−"
     fig.add_annotation(x=0.03, y=0.97, xref="paper", yref="paper", xanchor="left", yanchor="top",
-                       text=f"<b>y = {b1:.3f}x {signo} {abs(b0):.3f}</b><br>R² = {r2:.3f} · n = {len(df)}",
+                       text=f"<b>y = {c(b1)}x {signo} {c(abs(b0))}</b><br>R² = {c(r2)} · n = {len(df)}",
                        showarrow=False, align="left", bgcolor="white", bordercolor="#ccd5d0", borderpad=6,
-                       font=dict(size=14))
+                       font=dict(size=13))
     fig.update_xaxes(title=f"{var.capitalize()} real – vernier (cm)", range=lim)
     fig.update_yaxes(title=f"{var.capitalize()} predicho – YOLO (cm)", range=lim)
-    estilo(fig, 470).update_layout(title=titulo)
+    estilo(fig, 400).update_layout(title=titulo)
     return fig
 
 gan = datos[datos["Modelo"] == ganador]
@@ -386,22 +385,22 @@ mejor_si = {"n": "más alto", "R2_largo": "más alto", "RMSE_largo": "más bajo"
             "R2_ancho": "más alto", "RMSE_ancho": "más bajo", "Sesgo_ancho": "cerca de 0",
             "R2_prom": "más alto", "RMSE_prom": "más bajo"}
 comp["Mejor si"] = comp.index.map(mejor_si)
-comp.round(3)
-```
-
-```{python}
-#| code-summary: "Código del gráfico comparativo"
-fig = make_subplots(rows=1, cols=3, subplot_titles=["R² (más alto = mejor)", "RMSE en cm (más bajo = mejor)", "Sesgo en cm (cerca de 0 = mejor)"])
-for i, met in enumerate(["R2", "RMSE", "Sesgo"], start=1):
-    for nombre, mod, color in [("Mi modelo v8-s-1-100", ganador, VERDE), ("Artículo v11-m-1-100", articulo, GRIS)]:
-        fila = tabla.set_index("Modelo").loc[mod]
-        fig.add_trace(go.Bar(x=["Largo", "Ancho"], y=[fila[f"{met}_largo"], fila[f"{met}_ancho"]],
-                             name=nombre, marker_color=color, showlegend=(i == 1),
-                             text=[f"{fila[f'{met}_largo']:.3f}", f"{fila[f'{met}_ancho']:.3f}"],
-                             textposition="outside",
-                             hovertemplate=f"{nombre}<br>%{{x}}: %{{y:.3f}}<extra></extra>"), row=1, col=i)
-fig.update_yaxes(range=[0.7, 1.02], row=1, col=1)
-estilo(fig, 430).update_layout(barmode="group").show(config=CONFIG)
+nombres = {"n": "Tusas detectadas (de 30)", "R2_largo": "R² largo", "RMSE_largo": "RMSE largo (cm)",
+           "Sesgo_largo": "Sesgo largo (cm)", "R2_ancho": "R² ancho", "RMSE_ancho": "RMSE ancho (cm)",
+           "Sesgo_ancho": "Sesgo ancho (cm)", "R2_prom": "R² promedio", "RMSE_prom": "RMSE promedio (cm)"}
+def mejor(fila):
+    """Pinta de verde el valor que gana en cada métrica."""
+    m, art = fila.iloc[0], fila.iloc[1]
+    regla = mejor_si[fila.name]
+    gana_mio = m > art if regla == "más alto" else (m < art if regla == "más bajo" else abs(m) < abs(art))
+    verde = "background-color:#dcefe4; color:#17392c; font-weight:700"
+    return [verde if gana_mio else "", "" if gana_mio else verde, "", ""]
+(comp.style.apply(mejor, axis=1)
+     .format({c_: "{:.3f}" for c_ in comp.columns[:3]}, decimal=",")
+     .format(lambda v: f"{v:.0f}", subset=pd.IndexSlice["n", comp.columns[:3]])
+     .relabel_index([nombres[i] for i in comp.index], axis=0)
+     .set_caption("En verde, el modelo que gana en cada métrica")
+     .set_table_styles([{"selector": "caption", "props": "caption-side: top; color:#5d6b64; font-size:.85rem;"}]))
 ```
 
 ```{python}
@@ -430,7 +429,7 @@ deteccion = datos.groupby("img")["Modelo"].nunique().reindex(reales["img"]).fill
 fig = px.bar(x=deteccion.index, y=deteccion.values, labels={"x": "Tusa", "y": "Modelos que la detectan (de 120)"},
              color=deteccion.values < 120, color_discrete_map={True: NARANJA, False: VERDE})
 fig.update_traces(hovertemplate="%{x}: %{y} de 120 modelos<extra></extra>")
-estilo(fig, 380).update_layout(title="¿Cuántos modelos detectan cada tusa?", showlegend=False).show(config=CONFIG)
+estilo(fig, 330).update_layout(title="¿Cuántos modelos detectan cada tusa?", showlegend=False).show(config=CONFIG)
 ```
 
 - **Las tres repeticiones de un mismo modelo son idénticas.** Para cada combinación versión–tamaño–épocas, las repeticiones 1, 2 y 3 dan exactamente las mismas medidas en las 30 fotos. Probablemente se entrenó con la misma semilla aleatoria o se copió el mismo modelo tres veces. En la práctica hay **40 modelos distintos, no 120**, y las repeticiones no sirven para medir la variabilidad del entrenamiento.
