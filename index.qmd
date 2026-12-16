@@ -181,6 +181,16 @@ print(f"Modelos evaluados: {len(tabla)}")
 
 Ordené la tabla primero por **n** (los que detectan más tusas arriba) y luego por el **R² promedio** de largo y ancho. Se puede buscar un modelo (por ejemplo `v11-m`) y ordenar con clic en cada columna. Los nombres están abreviados como versión-tamaño-repetición-épocas. También dejé la tabla completa para descargar: [**metricas_120_modelos.csv**](resultados/metricas_120_modelos.csv).
 
+**Los 10 mejores modelos** (tabla fija):
+
+```{python}
+top10 = tabla_ord[["Puesto", "Modelo", "n", "R2_largo", "RMSE_largo", "Sesgo_largo",
+                   "R2_ancho", "RMSE_ancho", "Sesgo_ancho", "R2_prom"]].head(10).round(3)
+top10.set_index("Puesto")
+```
+
+**Los 120 modelos** (tabla interactiva):
+
 ```{python}
 vista = tabla_ord[["Puesto", "nombre", "n", "R2_largo", "RMSE_largo", "Sesgo_largo",
                    "R2_ancho", "RMSE_ancho", "Sesgo_ancho", "R2_prom"]].round(3)
@@ -363,6 +373,11 @@ dispersion(fig, gan, "ancho", 1)
 dispersion(fig, gan, "largo", 2)
 estilo(fig, 420).update_layout(title=f"Modelo ganador: {ganador}", margin=dict(t=80))
 fig.show(config=CONFIG)
+
+for var in ["ancho", "largo"]:
+    b1, b0 = np.polyfit(gan[f"{var}_real"], gan[f"{var}_pred"], 1)
+    r2 = np.corrcoef(gan[f"{var}_real"], gan[f"{var}_pred"])[0, 1] ** 2
+    print(f"{var.capitalize()}: predicción = {b1:.3f} × real {'+' if b0 >= 0 else '−'} {abs(b0):.3f}   R² = {r2:.3f}")
 ```
 
 ## Sección 4. Comparación con el modelo del artículo y conclusión
