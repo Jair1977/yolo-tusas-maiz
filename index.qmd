@@ -318,6 +318,8 @@ html_t = "".join(
     f'<div class="kpi{" kpi-main" if principal else ""}"><div class="kpi-label">{et}</div>'
     f'<div class="kpi-value">{val}</div><div class="kpi-note">{nota}</div></div>'
     for et, val, nota, principal in tarjetas)
+print('<style>.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:1.2rem 0 1.6rem}'
+      '@media(max-width:768px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>')
 print(f'<div class="kpis">{html_t}</div>')
 ```
 
