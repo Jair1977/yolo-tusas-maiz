@@ -345,7 +345,7 @@ def dispersion(df, var, titulo):
                        showarrow=False, align="left", bgcolor="white", bordercolor="#ccd5d0", borderpad=6,
                        font=dict(size=14))
     fig.update_xaxes(title=f"{var.capitalize()} real – vernier (cm)", range=lim)
-    fig.update_yaxes(title=f"{var.capitalize()} predicho – YOLO (cm)", range=lim, scaleanchor="x")
+    fig.update_yaxes(title=f"{var.capitalize()} predicho – YOLO (cm)", range=lim)
     estilo(fig, 470).update_layout(title=titulo)
     return fig
 
