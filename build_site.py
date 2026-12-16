@@ -33,10 +33,11 @@ def slug(texto):
 
 def render_markdown(src, toc):
     cuerpo = markdown2html(src)
+    cuerpo = re.sub(r'<a class="anchor-link"[^>]*>.*?</a>', "", cuerpo, flags=re.S)
 
     def poner_id(m):
         nivel, contenido = m.group(1), m.group(2)
-        texto = re.sub(r"<[^>]+>", "", contenido)
+        texto = html.unescape(re.sub(r"<[^>]+>", "", contenido)).strip()
         ident = slug(texto)
         if nivel in ("2", "3"):
             toc.append((int(nivel), texto, ident))
