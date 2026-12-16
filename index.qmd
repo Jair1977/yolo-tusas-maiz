@@ -444,6 +444,13 @@ estilo(fig, 330).update_layout(title="¿Cuántos modelos detectan cada tusa?", s
 - **La tusa T102 es la más difícil:** solo la detectan `{python} int(deteccion['T102'])` de los 120 modelos. Por eso muchos modelos se quedan en 29 de 30.
 - **Más grande o con más épocas no siempre es mejor:** un modelo pequeño (v8-s) con 100 épocas le gana a los modelos l y x, pero ese mismo v8-s con 150 épocas es el **peor** de todos (R² de largo 0,74 y de ancho 0,71). Puede ser por sobreajuste, es decir, por entrenarlo de más.
 
+### Conclusión
+
+Después de comparar los 120 modelos, elegí **`{python} ganador`** (YOLOv8, tamaño s, 100 épocas) porque detecta las **30 tusas** y tiene el R² promedio más alto (`{python} c(g.R2_prom, 3)`).
+Creo que es mejor que el modelo del artículo (v11-m-1-100), porque ese solo detecta `{python} int(a.n)` de 30 tusas y el mío mide mejor el **ancho** (R² `{python} c(g.R2_ancho, 3)` contra `{python} c(a.R2_ancho, 3)`). En el **largo** los dos salen casi iguales (R² `{python} c(g.R2_largo, 3)` contra `{python} c(a.R2_largo, 3)`).
+En general, todos los modelos predicen mucho mejor el **largo** que el ancho, **subestiman el largo** (en mi modelo, `{python} c(g.Sesgo_largo, 2)` cm) y **sobreestiman el ancho** (+`{python} c(g.Sesgo_ancho, 2)` cm).
+Por último, aprendí que un modelo más grande o con más épocas no siempre es mejor: un modelo pequeño como v8-s con 100 épocas fue suficiente para medir bien las tusas.
+
 ---
 
 ::: {.small-print}
