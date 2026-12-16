@@ -260,7 +260,7 @@ articulo = "train_maiz_v11-m-1-_100"
 unicos = tabla[tabla["repeticion"] == 1].copy()
 unicos["Tusas detectadas"] = unicos["n"]
 fig = px.scatter(unicos, x="R2_ancho", y="R2_largo", color="version", size="n", size_max=16,
-                 color_discrete_map=COL_VERSION, symbol="version",
+                 color_discrete_map=COL_VERSION, opacity=0.75,
                  hover_name="Modelo",
                  hover_data={"version": False, "n": True, "R2_largo": ":.3f", "R2_ancho": ":.3f",
                              "RMSE_largo": ":.3f", "RMSE_ancho": ":.3f",
@@ -269,8 +269,17 @@ fig = px.scatter(unicos, x="R2_ancho", y="R2_largo", color="version", size="n", 
 estilo(fig, 520)
 fig.update_layout(title="R² del largo frente a R² del ancho (40 modelos distintos)")
 fig.update_yaxes(range=[0.975, 0.995])
-fig.add_annotation(x=0.72, y=0.9755, text="v8-s-150 (R² largo = 0,74) queda fuera de esta escala ↓",
-                   showarrow=False, font=dict(size=11, color=GRIS), xanchor="left")
+for mod, etiqueta, simbolo, color in [(ganador_prev := "train_maiz_v8-s-1-_100", "Ganador: v8-s-100", "star", VERDE),
+                                      (articulo, "Artículo: v11-m-100", "diamond", "#c0392b")]:
+    f = unicos.set_index("Modelo").loc[mod]
+    fig.add_trace(go.Scatter(x=[f.R2_ancho], y=[f.R2_largo], mode="markers+text", name=etiqueta,
+                             text=[etiqueta], textposition="top center", textfont=dict(color=color, size=12),
+                             marker=dict(symbol=simbolo, size=20, color=color, line=dict(color="white", width=1.5)),
+                             hovertemplate=f"<b>{mod}</b><br>n = {f.n}<br>R² largo = {f.R2_largo:.3f}"
+                                           f"<br>R² ancho = {f.R2_ancho:.3f}<extra></extra>"))
+fig.add_annotation(x=0.98, y=0.02, xref="paper", yref="paper", xanchor="right",
+                   text="v8-s-150 (R² largo = 0,74) queda fuera de esta escala",
+                   showarrow=False, font=dict(size=11, color=GRIS))
 fig.show(config=CONFIG)
 ```
 
