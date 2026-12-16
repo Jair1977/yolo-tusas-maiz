@@ -183,7 +183,7 @@ details.code summary::before {{ content: "▾ "; }}
 details.code:not([open]) summary {{ border-bottom: 0; }}
 details.code:not([open]) summary::before {{ content: "▸ "; }}
 .hl {{ background: transparent !important; }}
-.hl pre {{ margin: 0; padding: 12px 16px; overflow-x: auto; font: 13.2px/1.55 "Cascadia Code", Consolas, Menlo, monospace; }}
+.hl pre {{ font-variant-ligatures: none; margin: 0; padding: 12px 16px; overflow-x: auto; font: 13.2px/1.55 "Cascadia Code", Consolas, Menlo, monospace; }}
 .output {{ margin-top: 10px; }}
 pre.out-text {{ margin: 0 0 8px; padding: 10px 14px; background: #fff; border: 1px dashed var(--line); border-radius: 8px;
   font: 13px/1.5 "Cascadia Code", Consolas, Menlo, monospace; color: #33443b; white-space: pre-wrap; }}
