@@ -13,7 +13,7 @@ es `train_maiz_v8-s-1-_100`: 30/30 tusas, R² = 0,990 (largo) y 0,883 (ancho).
 | Archivo / carpeta | Qué es |
 |---|---|
 | `index.qmd` | Código fuente (Quarto + Python) con las 4 secciones del trabajo. |
-| `estilos.css` | Ajustes de diseño sobre el tema *cosmo*. |
+| `estilos-v2.css` | Ajustes de diseño sobre el tema *cosmo*. |
 | `index.html`, `index_files/` | Página web generada, publicada con GitHub Pages (gráficos interactivos con Plotly). |
 | `datos/medidas_reales.csv` | Medidas reales con vernier (mm). |
 | `datos/predicciones/*.xlsx` | 30 archivos, uno por foto, con las predicciones de los 120 modelos (cm). |
