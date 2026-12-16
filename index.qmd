@@ -194,7 +194,7 @@ show(vista, pageLength=10, lengthMenu=[10, 25, 50, 120], classes="display compac
 
 ### 2.2 Gráficos comparativos
 
-Cada línea es un tamaño de red; el eje X son las épocas y cada panel una versión de YOLO. Como las tres repeticiones dan exactamente el mismo resultado (ver la Sección 4), cada punto es una de las 40 combinaciones distintas.
+Se muestran tres gráficos: R², RMSE y tusas detectadas. Cada línea es un tamaño de red, el eje X son las épocas y cada panel una versión de YOLO. Como las tres repeticiones dan exactamente el mismo resultado (ver la Sección 4), cada punto es una de las 40 combinaciones distintas.
 
 ```{python}
 resumen = (tabla.groupby(["version", "tamano", "epocas"], observed=True)
@@ -221,7 +221,6 @@ def grafico_lineas(metrica, titulo_y):
     return estilo(fig, 470)
 ```
 
-::: {.panel-tabset}
 
 #### R² según tamaño y épocas
 
@@ -248,7 +247,6 @@ fig.update_xaxes(type="category")
 estilo(fig, 400).update_layout(title="Tusas detectadas de 30 por cada modelo").show(config=CONFIG)
 ```
 
-:::
 
 **Lectura de los gráficos.** El **largo** se predice con R² cercano a 0,99 en casi todos los modelos; la excepción es YOLOv8-s con 150 épocas, que cae a 0,74. El **ancho** es más difícil (R² entre 0,70 y 0,88) y ahí sí se notan diferencias: YOLOv8-s con 100 épocas sobresale. Más épocas o una red más grande **no** garantizan un mejor resultado.
 
@@ -356,7 +354,6 @@ def dispersion(df, var, titulo):
 gan = datos[datos["Modelo"] == ganador]
 ```
 
-::: {.panel-tabset}
 
 #### (a) Ancho
 
@@ -370,7 +367,6 @@ dispersion(gan, "ancho", f"(a) Ancho – {ganador}").show(config=CONFIG)
 dispersion(gan, "largo", f"(b) Largo – {ganador}").show(config=CONFIG)
 ```
 
-:::
 
 ## Sección 4. Comparación con el modelo del artículo y conclusión
 
