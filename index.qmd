@@ -304,28 +304,22 @@ print(f"Modelo ganador: {ganador}")
 ranking[["Modelo", "n", "R2_largo", "R2_ancho", "R2_prom", "RMSE_largo", "RMSE_ancho", "RMSE_prom"]].head(6).round(3)
 ```
 
-::: {.grid .kpis}
-::: {.g-col-12 .g-col-md-3 .kpi .kpi-main}
-[Modelo ganador]{.kpi-label}
-[v8-s · 100 épocas]{.kpi-value}
-[`{python} ganador`]{.kpi-note}
-:::
-::: {.g-col-6 .g-col-md-3 .kpi}
-[Tusas detectadas]{.kpi-label}
-[`{python} int(g.n)` / 30]{.kpi-value}
-[artículo: `{python} int(a.n)` / 30]{.kpi-note}
-:::
-::: {.g-col-6 .g-col-md-3 .kpi}
-[R² largo]{.kpi-label}
-[`{python} c(g.R2_largo, 3)`]{.kpi-value}
-[artículo: `{python} c(a.R2_largo, 3)`]{.kpi-note}
-:::
-::: {.g-col-6 .g-col-md-3 .kpi}
-[R² ancho]{.kpi-label}
-[`{python} c(g.R2_ancho, 3)`]{.kpi-value}
-[artículo: `{python} c(a.R2_ancho, 3)`]{.kpi-note}
-:::
-:::
+```{python}
+#| output: asis
+#| code-fold: true
+#| code-summary: "Código de las tarjetas de resumen"
+tarjetas = [
+    ("Modelo ganador", "v8-s · 100 épocas", ganador, True),
+    ("Tusas detectadas", f"{int(g.n)} / 30", f"artículo: {int(a.n)} / 30", False),
+    ("R² largo", c(g.R2_largo), f"artículo: {c(a.R2_largo)}", False),
+    ("R² ancho", c(g.R2_ancho), f"artículo: {c(a.R2_ancho)}", False),
+]
+html_t = "".join(
+    f'<div class="kpi{" kpi-main" if principal else ""}"><div class="kpi-label">{et}</div>'
+    f'<div class="kpi-value">{val}</div><div class="kpi-note">{nota}</div></div>'
+    for et, val, nota, principal in tarjetas)
+print(f'<div class="kpis">{html_t}</div>')
+```
 
 ### Gráficos de dispersión del modelo ganador
 
