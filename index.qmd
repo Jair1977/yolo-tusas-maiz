@@ -274,8 +274,8 @@ fig = go.Figure(go.Bar(
                   "R² largo: %{customdata[1]:.3f} · R² ancho: %{customdata[2]:.3f}<br>"
                   "RMSE largo: %{customdata[3]:.3f} cm · RMSE ancho: %{customdata[4]:.3f} cm<extra></extra>"))
 fig.update_xaxes(range=[0.88, 0.95], title="R² promedio (largo y ancho)")
-estilo(fig, 480).update_layout(title="Los 15 modelos con mayor R² promedio", showlegend=False, margin=dict(l=110, r=90))
-fig.add_annotation(x=0.5, y=-0.16, xref="paper", yref="paper", showarrow=False, font=dict(size=11, color="#5d6b64"),
+estilo(fig, 480).update_layout(title="Los 15 modelos con mayor R² promedio", showlegend=False, margin=dict(l=110, r=90, b=80))
+fig.add_annotation(x=0.5, y=-0.22, xref="paper", yref="paper", showarrow=False, font=dict(size=11, color="#5d6b64"),
                    text="Verde: detecta 30/30 · Gris: pierde alguna tusa · Borde rojo: modelo del artículo (v11-m · 100 ép.)")
 fig.show(config=CONFIG)
 ```
