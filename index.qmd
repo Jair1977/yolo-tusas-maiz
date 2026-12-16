@@ -1,6 +1,6 @@
 ---
 title: "¿Cuál es el mejor modelo YOLO para medir tusas de maíz?"
-subtitle: "Comparación de 120 modelos de visión artificial contra medidas con vernier en 30 tusas"
+subtitle: "Trabajo de análisis de datos: comparo 120 modelos YOLO con las medidas hechas con vernier en 30 tusas"
 author: "Jair Alejandro Mallma Morales"
 date: "2026-12-16"
 date-format: "D [de] MMMM [de] YYYY"
@@ -77,17 +77,18 @@ def estilo(fig, alto=380):
 ```
 
 ::: {.callout-note appearance="simple" icon=false}
-**Contexto.** En el cultivo de maíz, el tamaño de la tusa (la hoja que cubre la mazorca) se mide a mano con vernier.
-Un equipo de investigación entrenó **120 modelos YOLO** — 2 versiones (v8, v11) × 5 tamaños (n, s, m, l, x) × 3 repeticiones × 4 épocas (20, 50, 100, 150) —
-para medir el **largo** y el **ancho** de la tusa a partir de una sola foto. Aquí se comparan con las medidas reales de **30 tusas** (T101–T130) para elegir, con datos, el mejor modelo.
-Todos los gráficos son **interactivos**: pase el mouse sobre los puntos o barras para ver los números; para acercar, **arrastre un rectángulo** sobre el gráfico y con **doble clic** vuelve a la vista inicial. Haga clic en la leyenda para mostrar u ocultar grupos.
+**¿De qué trata este trabajo?** En el maíz, el tamaño de la tusa (la hoja que cubre la mazorca) se mide a mano con un vernier, y eso toma tiempo.
+Un equipo de investigación entrenó **120 modelos YOLO** (2 versiones × 5 tamaños × 3 repeticiones × 4 épocas) para que midan el **largo** y el **ancho** de la tusa con una sola foto.
+En este trabajo comparo lo que predice cada modelo con las medidas reales de **30 tusas** (T101–T130) y elijo cuál es el mejor.
+
+Los gráficos son interactivos: si pasa el mouse encima se ven los números. Para hacer zoom se arrastra un rectángulo y con doble clic vuelve a como estaba.
 :::
 
 ## Sección 1. Lectura y preparación de datos
 
 ### 1.1 Leer los 30 archivos de predicciones con una función
 
-Se usa una función y un bucle (`glob` + `pd.concat`), sin leer los archivos uno por uno. Todas las rutas son relativas a la carpeta del proyecto.
+Primero leí los 30 archivos Excel. Para no abrirlos uno por uno, hice una función y la apliqué con un bucle (`glob` + `pd.concat`). Las rutas son relativas, así que el código funciona en cualquier computadora.
 
 ```{python}
 def leer_prediccion(ruta):
@@ -104,7 +105,7 @@ pred.head()
 
 ### 1.2 Filtrar las tusas y separar el nombre del modelo
 
-Se conserva solo `Objeto == "husk"`, se quita `.jpg` del nombre de la imagen y el nombre `train_maiz_<versión>-<tamaño>-<repetición>-_<épocas>` se separa en cuatro columnas con una expresión regular.
+Después me quedé solo con las filas de tusa (`husk`), le quité el `.jpg` al nombre de la foto y separé el nombre del modelo en cuatro columnas: versión, tamaño, repetición y épocas.
 
 ```{python}
 husk = pred[pred["Objeto"] == "husk"].copy()
@@ -125,7 +126,7 @@ print("¿Algún modelo detecta dos tusas en la misma foto?", husk.duplicated(["i
 
 ### 1.3 Convertir las medidas reales a cm y unir las tablas
 
-Las medidas reales están en **milímetros** y las predicciones en **centímetros**: se dividen entre 10 antes de unir por el código de la tusa.
+Las medidas reales estaban en **milímetros** y las predicciones en **centímetros**, así que dividí las reales entre 10. Luego uní las dos tablas usando el código de la tusa.
 
 ```{python}
 reales = pd.read_csv("datos/medidas_reales.csv")
@@ -147,7 +148,7 @@ datos.head()
 | **RMSE** (cm) | error típico: √promedio((predicción − real)²) | más bajo |
 | **Sesgo** (cm) | promedio(predicción − real): + sobreestima, − subestima | más cerca de 0 |
 
-Las métricas se calculan con **una sola función** aplicada con `groupby` y un bucle sobre las dos variables, sin copiar y pegar código.
+Para calcular estas métricas hice una sola función y la apliqué a cada modelo con `groupby`. Así no tuve que repetir el código 120 veces.
 
 ```{python}
 def metricas(g):
@@ -178,7 +179,7 @@ print(f"Modelos evaluados: {len(tabla)}")
 
 ### 2.1 Tabla de los 120 modelos
 
-La tabla está ordenada por **n** (más tusas detectadas primero) y luego por el **R² promedio** de largo y ancho. Es interactiva: puede **buscar** un modelo (por ejemplo `v11-m`; los nombres se abrevian como versión-tamaño-repetición-épocas), **ordenar** haciendo clic en cualquier columna y pasar de página. La tabla completa también se puede descargar: [**metricas_120_modelos.csv**](resultados/metricas_120_modelos.csv).
+Ordené la tabla primero por **n** (los que detectan más tusas arriba) y luego por el **R² promedio** de largo y ancho. Se puede buscar un modelo (por ejemplo `v11-m`) y ordenar con clic en cada columna. Los nombres están abreviados como versión-tamaño-repetición-épocas. También dejé la tabla completa para descargar: [**metricas_120_modelos.csv**](resultados/metricas_120_modelos.csv).
 
 ```{python}
 vista = tabla_ord[["Puesto", "nombre", "n", "R2_largo", "RMSE_largo", "Sesgo_largo",
@@ -195,7 +196,7 @@ show(vista, pageLength=10, lengthMenu=[10, 25, 50, 120], classes="display compac
 
 ### 2.2 Gráficos comparativos
 
-Se muestran tres gráficos: R², RMSE y tusas detectadas. Cada línea es un tamaño de red, el eje X son las épocas y cada panel una versión de YOLO. Como las tres repeticiones dan exactamente el mismo resultado (ver la Sección 4), cada punto es una de las 40 combinaciones distintas.
+Hice tres gráficos: R², RMSE y tusas detectadas. Cada línea es un tamaño de red, en el eje X están las épocas y cada panel es una versión de YOLO. Como las tres repeticiones salen iguales (lo explico en la Sección 4), cada punto representa una de las 40 combinaciones.
 
 ```{python}
 resumen = (tabla.groupby(["version", "tamano", "epocas"], observed=True)
@@ -249,11 +250,11 @@ estilo(fig, 400).update_layout(title="Tusas detectadas de 30 por cada modelo").s
 ```
 
 
-**Lectura de los gráficos.** El **largo** se predice con R² cercano a 0,99 en casi todos los modelos; la excepción es YOLOv8-s con 150 épocas, que cae a 0,74. El **ancho** es más difícil (R² entre 0,70 y 0,88) y ahí sí se notan diferencias: YOLOv8-s con 100 épocas sobresale. Más épocas o una red más grande **no** garantizan un mejor resultado.
+**Lo que veo en los gráficos:** el **largo** sale con un R² de casi 0,99 en casi todos los modelos, menos en YOLOv8-s con 150 épocas, que baja a 0,74. El **ancho** es más difícil (R² entre 0,70 y 0,88) y ahí sí hay diferencias; el que mejor sale es YOLOv8-s con 100 épocas. También se nota que más épocas o una red más grande **no** siempre dan mejor resultado.
 
 #### Ranking de los modelos
 
-Como las repeticiones son idénticas, hay **40 modelos distintos**. El gráfico los ordena por **R² promedio** (largo y ancho) y muestra el valor de cada uno. En **verde** están los que detectan las 30 tusas y en **gris** los que pierden alguna. Pase el mouse por una barra para ver todas sus métricas.
+Como las repeticiones son iguales, en realidad hay **40 modelos distintos**. En este gráfico los ordené por **R² promedio** (largo y ancho). En **verde** están los que detectan las 30 tusas y en **gris** los que pierden alguna.
 
 ```{python}
 articulo = "train_maiz_v11-m-1-_100"
@@ -279,16 +280,18 @@ fig.add_annotation(x=0.5, y=-0.22, xref="paper", yref="paper", showarrow=False, 
 fig.show(config=CONFIG)
 ```
 
-El primer lugar es **v8-s con 100 épocas**, que además detecta las 30 tusas. El modelo del artículo (borde rojo) queda más abajo y pierde 4 tusas.
+El primero es **v8-s con 100 épocas**, y además detecta las 30 tusas. El modelo del artículo (con borde rojo) está más abajo y no detecta 4 tusas.
 
 ## Sección 3. Selección del mejor modelo
 
 ### Criterio
 
 ::: {.callout-important appearance="simple" icon=false}
-1. **Primero, detectar las 30 tusas (n = 30).** Un modelo que no encuentra la tusa no da ninguna medida y obliga a volver a medir a mano: ese fallo es peor que una pequeña diferencia de R². Por eso **no vale la pena** un R² un poco mayor si el modelo pierde 3 o 4 tusas (por ejemplo, YOLOv8-l con 100 épocas tiene el R² de largo más alto, 0,993, pero solo detecta 27 de 30).
-2. **Segundo, el mayor R² promedio de largo y ancho.** El R² dice si la predicción sigue a la medida real. Un sesgo constante (por ejemplo, siempre 0,7 cm menos) se puede corregir con una calibración sencilla; una mala correlación no. Se promedian ambas variables porque el objetivo es medir las dos.
-3. **Tercero, el menor RMSE promedio** para desempatar. Si el empate continúa (repeticiones idénticas), se elige la repetición 1.
+Mi criterio tiene tres pasos, en este orden:
+
+1. **Que detecte las 30 tusas (n = 30).** Si el modelo no encuentra la tusa, no da ninguna medida y hay que medirla a mano otra vez. Para mí eso es peor que tener un R² un poco más bajo. Por eso **no me conviene** un R² un poco mayor si el modelo pierde 3 o 4 tusas. Por ejemplo, YOLOv8-l con 100 épocas tiene el R² de largo más alto (0,993), pero solo detecta 27 de 30.
+2. **Que tenga el mayor R² promedio de largo y ancho.** El R² muestra si la predicción sigue a la medida real. Si un modelo siempre se equivoca por la misma cantidad (por ejemplo, 0,7 cm menos), eso se puede corregir; si el R² es bajo, no. Uso el promedio porque quiero medir las dos cosas.
+3. **Si hay empate, el menor RMSE promedio.** Y si aun así siguen empatados (porque las repeticiones son iguales), me quedo con la repetición 1.
 :::
 
 ```{python}
@@ -323,7 +326,7 @@ print(f'<div class="kpis">{html_t}</div>')
 
 ### Gráficos de dispersión del modelo ganador
 
-Medida real (vernier) en el eje X y predicción en el eje Y, ambas en cm. La línea naranja es la recta de regresión y la gris punteada la línea 1:1 (predicción perfecta). Pase el mouse por un punto para ver qué tusa es y su error.
+En el eje X va la medida real (vernier) y en el eje Y lo que predijo el modelo, los dos en cm. La línea naranja es la recta de regresión y la gris punteada es la línea 1:1, donde estaría una predicción perfecta. Si pasa el mouse por un punto se ve qué tusa es y cuánto se equivocó.
 
 ```{python}
 def dispersion(fig, df, var, col):
@@ -401,12 +404,12 @@ print("Tusas que NO detecta el modelo del artículo:", ", ".join(faltan))
 ### ¿Por qué elegí este modelo?
 
 Elegí **`{python} ganador`** porque detecta las **30 tusas** y, entre los `{python} len(candidatos)` modelos que las detectan todas, tiene el **mayor R² promedio** (`{python} c(g.R2_prom, 3)`).
-Comparado con el modelo del artículo (**v11-m-1-100**), el mío **detecta `{python} int(g.n - a.n)` tusas más** (`{python} int(g.n)` frente a `{python} int(a.n)`) y es **claramente mejor en el ancho**: R² `{python} c(g.R2_ancho, 3)` frente a `{python} c(a.R2_ancho, 3)` y RMSE `{python} c(g.RMSE_ancho, 3)` cm frente a `{python} c(a.RMSE_ancho, 3)` cm.
-En el **largo** ambos son prácticamente iguales: R² `{python} c(g.R2_largo, 3)` frente a `{python} c(a.R2_largo, 3)`, aunque el RMSE del artículo es un poco menor (`{python} c(a.RMSE_largo, 3)` frente a `{python} c(g.RMSE_largo, 3)` cm); esa diferencia viene casi toda del sesgo, que se puede corregir con una calibración.
-Por eso considero que **sí es mejor que el del artículo**: no pierde tusas y mide mejor el ancho.
+Si lo comparo con el modelo del artículo (**v11-m-1-100**), el mío **detecta `{python} int(g.n - a.n)` tusas más** (`{python} int(g.n)` frente a `{python} int(a.n)`) y es **claramente mejor en el ancho**: R² `{python} c(g.R2_ancho, 3)` frente a `{python} c(a.R2_ancho, 3)` y RMSE `{python} c(g.RMSE_ancho, 3)` cm frente a `{python} c(a.RMSE_ancho, 3)` cm.
+En el **largo** los dos son casi iguales: R² `{python} c(g.R2_largo, 3)` frente a `{python} c(a.R2_largo, 3)`, aunque el RMSE del artículo es un poco menor (`{python} c(a.RMSE_largo, 3)` frente a `{python} c(g.RMSE_largo, 3)` cm). Esa diferencia viene casi toda del sesgo, que se puede corregir.
+Por eso creo que **sí es mejor que el del artículo**: no pierde ninguna tusa y mide mejor el ancho.
 
-En todos los modelos el **largo se predice mucho mejor que el ancho** (R² ≈ 0,98–0,99 frente a 0,70–0,88): el largo varía mucho entre tusas (7 a 18 cm), así que un error de pocos milímetros pesa poco; el ancho varía poco (2,3 a 4,4 cm) y el mismo error pesa mucho más.
-Además, **los 120 modelos subestiman el largo** (sesgo entre `{python} c(tabla.Sesgo_largo.min(), 2)` y `{python} c(tabla.Sesgo_largo.max(), 2)` cm) y **los 120 sobreestiman el ancho** (sesgo entre +`{python} c(tabla.Sesgo_ancho.min(), 2)` y +`{python} c(tabla.Sesgo_ancho.max(), 2)` cm). Es un error sistemático: la caja que dibuja YOLO se queda corta en la punta de la tusa y un poco ancha en los costados.
+En todos los modelos el **largo se predice mucho mejor que el ancho** (R² de 0,98–0,99 contra 0,70–0,88). Creo que es porque el largo cambia mucho de una tusa a otra (de 7 a 18 cm) y un error de unos milímetros casi no se nota; en cambio el ancho cambia poco (de 2,3 a 4,4 cm) y el mismo error pesa más.
+También vi que **los 120 modelos subestiman el largo** (sesgo entre `{python} c(tabla.Sesgo_largo.min(), 2)` y `{python} c(tabla.Sesgo_largo.max(), 2)` cm) y **los 120 sobreestiman el ancho** (sesgo entre +`{python} c(tabla.Sesgo_ancho.min(), 2)` y +`{python} c(tabla.Sesgo_ancho.max(), 2)` cm). Es un error que se repite siempre: parece que la caja que dibuja YOLO se queda corta en la punta de la tusa y un poco ancha a los lados.
 
 ### Lo que me llamó la atención
 
@@ -422,13 +425,13 @@ fig.update_traces(hovertemplate="%{x}: %{y} de 120 modelos<extra></extra>")
 estilo(fig, 330).update_layout(title="¿Cuántos modelos detectan cada tusa?", showlegend=False).show(config=CONFIG)
 ```
 
-- **Las tres repeticiones de un mismo modelo son idénticas.** Para cada combinación versión–tamaño–épocas, las repeticiones 1, 2 y 3 dan exactamente las mismas medidas en las 30 fotos. Probablemente se entrenó con la misma semilla aleatoria o se copió el mismo modelo tres veces. En la práctica hay **40 modelos distintos, no 120**, y las repeticiones no sirven para medir la variabilidad del entrenamiento.
-- **La tusa T102 es la más difícil:** solo la detectan `{python} int(deteccion['T102'])` de los 120 modelos. Es la causa principal de que muchos modelos se queden en 29 de 30.
-- **Más grande o más épocas no siempre es mejor:** un modelo pequeño (v8-s) con 100 épocas supera a los modelos l y x, pero ese mismo v8-s entrenado 150 épocas es el **peor** de todos (R² de largo 0,74 y de ancho 0,71): entrenar de más puede empeorar el modelo (sobreajuste).
+- **Las tres repeticiones de cada modelo son iguales.** Las repeticiones 1, 2 y 3 dan exactamente las mismas medidas en las 30 fotos. Supongo que se entrenaron con la misma semilla o que se copió el mismo modelo tres veces. Entonces en realidad hay **40 modelos distintos y no 120**, y las repeticiones no ayudan a ver cuánto varía el entrenamiento.
+- **La tusa T102 es la más difícil:** solo la detectan `{python} int(deteccion['T102'])` de los 120 modelos. Por eso muchos modelos se quedan en 29 de 30.
+- **Más grande o con más épocas no siempre es mejor:** un modelo pequeño (v8-s) con 100 épocas le gana a los modelos l y x, pero ese mismo v8-s con 150 épocas es el **peor** de todos (R² de largo 0,74 y de ancho 0,71). Puede ser por sobreajuste, es decir, por entrenarlo de más.
 
 ---
 
 ::: {.small-print}
 **Reproducibilidad.** Código fuente: [`index.qmd`](https://github.com/Jair1977/yolo-tusas-maiz/blob/main/index.qmd) · datos en `datos/` con rutas relativas · librerías en `requirements.txt`. Para regenerar la página: `pip install -r requirements.txt` y `quarto render index.qmd`.
-Trabajo individual — Jair Alejandro Mallma Morales.
+Trabajo individual — Jair Alejandro Mallma Morales. Para hacer el código y el diseño de esta página usé apoyo de inteligencia artificial (Claude), como permitió el docente; revisé los resultados y las conclusiones.
 :::
